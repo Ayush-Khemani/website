@@ -9,13 +9,14 @@ import { asset } from '../src/asset';
 import BackToTop from '../src/BackToTop';
 import SiteFooter from '../src/SiteFooter';
 import SiteHeader from '../src/SiteHeader';
+import { PUBLIC_SITE_URL } from '../src/site';
 
 const socialTitle = 'ODE · Open Data Ensemble';
 const socialDescription =
   'Collect observations offline, sync them when a connection returns, and keep the data on infrastructure you control.';
 const socialImage = {
-  // Use the deployed Pages project URL, including its base path, in every build.
-  url: 'https://opendataensemble.github.io/website/brand/og.png',
+  // Absolute URL on the public host, so previews work from any page.
+  url: `${PUBLIC_SITE_URL}/brand/og.png`,
   width: 1200,
   height: 630,
   alt: 'Open Data Ensemble — Open-source field data tools. Good data. From the field. Offline.',
