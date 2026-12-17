@@ -1,9 +1,10 @@
-// Public marketing host: GitHub Pages today, custom domain later.
-export const PUBLIC_SITE_URL = 'https://opendataensemble.github.io/website';
+// Public website host (GitHub Pages with a custom domain, see public/CNAME).
+export const PUBLIC_SITE_URL = 'https://opendataensemble.org';
 
-export const ORIGIN = 'https://opendataensemble.org';
-export const DOCS = `${ORIGIN}/docs`;
-export const DOWNLOADS = `${ORIGIN}/downloads`;
+// The Docusaurus documentation site lives in the ODE monorepo under docs/.
+export const DOCS_ORIGIN = 'https://docs.opendataensemble.org';
+export const DOCS = `${DOCS_ORIGIN}/docs`;
+export const DOWNLOADS = `${DOCS_ORIGIN}/downloads`;
 export const FORUM = 'https://forum.opendataensemble.org';
 export const GITHUB = 'https://github.com/OpenDataEnsemble/ode';
 export const GITHUB_WEBSITE = 'https://github.com/OpenDataEnsemble/website';

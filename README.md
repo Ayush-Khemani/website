@@ -25,15 +25,20 @@ Open <http://127.0.0.1:4173>. This serves the exported files in `out/` on loopba
 ## GitHub Pages
 
 `pnpm build` writes a static site to `out/`. GitHub Pages can serve that folder.
-**Current public URL:** The marketing website is currently served at
-[https://opendataensemble.github.io/website/](https://opendataensemble.github.io/website/).
+**Public URL:** [https://opendataensemble.org](https://opendataensemble.org).
+`public/CNAME` holds the domain, so the workflow builds with an empty base path.
+The documentation site moved to
+[docs.opendataensemble.org](https://docs.opendataensemble.org) and is built
+from the [ODE monorepo](https://github.com/OpenDataEnsemble/ode/tree/main/docs).
 
-A custom domain (`opendataensemble.org`) may be configured for this website
-in the future. For now, `opendataensemble.org` already hosts the ODE
-documentation; it is not the current URL for this marketing website.
+Old documentation links on this domain keep working: `public/docs/`,
+`public/downloads/` and `public/councils/` hold redirect pages for the most
+linked URLs (legal pages, downloads, council application), and the 404 page
+forwards any other `/docs/…`, `/downloads/…`, `/councils/…`, `/img/…` or
+`/diagrams/…` path to the same path on the docs subdomain.
 
 1. In the GitHub repository, open **Settings → Pages**.
-2. Set **Source** to **GitHub Actions**.
+2. Set **Source** to **GitHub Actions**, and **Custom domain** to `opendataensemble.org`.
 3. Push to `main` (or run the **Deploy GitHub Pages** workflow).
 
 The workflow in `.github/workflows/pages.yml` builds the export and publishes it.

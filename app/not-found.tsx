@@ -1,10 +1,24 @@
 import Link from 'next/link';
 
-import { DOCS, DOWNLOADS, FORUM } from '../src/site';
+import { DOCS, DOCS_ORIGIN, DOWNLOADS, FORUM } from '../src/site';
+
+// opendataensemble.org used to host the documentation site. GitHub Pages
+// serves this page for any missing path, so send old documentation links
+// (/docs/..., /downloads/..., /councils/..., /img/...) to the same path on
+// the docs subdomain before the 404 is shown.
+const legacyDocsRedirect = `(function () {
+  var path = window.location.pathname;
+  if (/^\\/(docs|downloads|councils|img|diagrams)(\\/|$)/.test(path)) {
+    window.location.replace(
+      ${JSON.stringify(DOCS_ORIGIN)} + path + window.location.search + window.location.hash,
+    );
+  }
+})();`;
 
 export default function NotFound() {
   return (
     <section className="container section-space page-section">
+      <script dangerouslySetInnerHTML={{ __html: legacyDocsRedirect }} />
       <span className="eyebrow">
         <span className="status-dot" /> 404
       </span>

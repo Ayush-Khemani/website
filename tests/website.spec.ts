@@ -85,16 +85,16 @@ test('all internal navigation links have real targets', async ({ page }) => {
   expect(broken).toEqual([]);
   await expect(
     page.getByRole('link', { name: 'Read the documentation' }).first(),
-  ).toHaveAttribute('href', 'https://opendataensemble.org/docs');
+  ).toHaveAttribute('href', 'https://docs.opendataensemble.org/docs');
   await expect(
     page.getByRole('link', { name: 'Download the app' }).first(),
-  ).toHaveAttribute('href', 'https://opendataensemble.org/downloads');
+  ).toHaveAttribute('href', 'https://docs.opendataensemble.org/downloads');
 });
 
 test('header, footer, and product links match the docs site', async ({
   page,
 }) => {
-  const origin = 'https://opendataensemble.org';
+  const origin = 'https://docs.opendataensemble.org';
   await page.goto('/');
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(
@@ -286,7 +286,7 @@ test('404 page offers helpful recovery links', async ({ page }) => {
 
   await expect(
     main.getByRole('link', { name: 'Documentation' }),
-  ).toHaveAttribute('href', 'https://opendataensemble.org/docs');
+  ).toHaveAttribute('href', 'https://docs.opendataensemble.org/docs');
   await expect(
     main.getByRole('link', { name: 'Documentation' }),
   ).toHaveAttribute('target', '_blank');
@@ -296,7 +296,7 @@ test('404 page offers helpful recovery links', async ({ page }) => {
 
   await expect(main.getByRole('link', { name: 'Downloads' })).toHaveAttribute(
     'href',
-    'https://opendataensemble.org/downloads',
+    'https://docs.opendataensemble.org/downloads',
   );
   await expect(main.getByRole('link', { name: 'Downloads' })).toHaveAttribute(
     'target',
@@ -540,7 +540,7 @@ test('social previews share the static branded image', async ({
   page,
   request,
 }) => {
-  const imageUrl = 'https://opendataensemble.github.io/website/brand/og.png';
+  const imageUrl = 'https://opendataensemble.org/brand/og.png';
 
   for (const path of ['/', '/about/']) {
     await page.goto(path);
@@ -808,4 +808,27 @@ test('testimonial dialog keeps optional details and uploaded photo', async ({
     'src',
     `data:image/png;base64,${photo.toString('base64')}`,
   );
+});
+
+test('old documentation links forward to the docs subdomain', async ({
+  page,
+}) => {
+  await page.route('https://docs.opendataensemble.org/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: 'docs' }),
+  );
+
+  for (const [path, target] of [
+    [
+      '/docs/legal/formulus-privacy-policy/',
+      'https://docs.opendataensemble.org/docs/legal/formulus-privacy-policy/',
+    ],
+    [
+      '/docs/getting-started/architecture-overview/?a=1#top',
+      'https://docs.opendataensemble.org/docs/getting-started/architecture-overview/?a=1#top',
+    ],
+    ['/downloads/', 'https://docs.opendataensemble.org/downloads/'],
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(target);
+  }
 });
