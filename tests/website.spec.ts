@@ -189,8 +189,8 @@ test('header, footer, and product links match the docs site', async ({
     page.getByRole('link', { name: /CLI reference/ }),
   ).toHaveAttribute('href', `${origin}/docs/reference/synkronus-cli`);
   await expect(
-  page.getByRole('link', { name: /Portal reference/ }),
-).toHaveAttribute('href', `${origin}/docs/reference/synkronus-portal`);
+    page.getByRole('link', { name: /Portal reference/ }),
+  ).toHaveAttribute('href', `${origin}/docs/reference/synkronus-portal`);
   await page.goto('/contact');
   await expect(
     page.getByRole('link', { name: /Ask on the forum/ }),
