@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Icon } from '../../src/Icons';
 import LinkList from '../../src/LinkList';
 import PageIntro from '../../src/PageIntro';
-import { GITHUB_PORTAL, docs, faqs } from '../../src/site';
+import { docs, faqs } from '../../src/site';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -56,8 +56,8 @@ const tools = [
     title: 'Web Portal',
     description:
       'Manage app bundles, users, observations, and exports in the browser.',
-    href: GITHUB_PORTAL,
-    cta: 'See the portal',
+    href: docs.synkronusPortal,
+    cta: 'Portal reference',
   },
 ];
 
