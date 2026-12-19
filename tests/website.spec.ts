@@ -37,23 +37,59 @@ test('loads the landing page without browser errors', async ({ page }) => {
 
 test('product tabs work with pointer and keyboard', async ({ page }) => {
   await page.goto('/#platform');
-  await page.getByRole('tab', { name: '02 Synchronize' }).click();
-  await expect(page.getByRole('tabpanel')).toContainText(
-    'Get everyone on the same page.',
-  );
-  await expect(
-    page.getByRole('tab', { name: '02 Synchronize' }),
-  ).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tabpanel')).toContainText(
-    'Make something of what you find.',
-  );
-  await expect(page.getByRole('tab', { name: '03 Explore' })).toBeFocused();
-  await page.keyboard.press('Home');
-  await expect(page.getByRole('tabpanel')).toContainText(
+
+  const tabNames = ['01 Collect', '02 Synchronize', '03 Explore'];
+  const titles = [
     'Out there is where it starts.',
-  );
-  await expect(page.getByRole('tab', { name: '01 Collect' })).toBeFocused();
+    'Get everyone on the same page.',
+    'Make something of what you find.',
+  ];
+
+  async function expectSelection(selectedIndex: number) {
+    await expect(page.getByRole('tabpanel')).toHaveCount(1);
+    await expect(
+      page.getByRole('tabpanel', { includeHidden: true }),
+    ).toHaveCount(tabNames.length);
+
+    for (const [index, name] of tabNames.entries()) {
+      const tab = page.getByRole('tab', { name });
+      const tabId = await tab.getAttribute('id');
+      const panelId = await tab.getAttribute('aria-controls');
+      expect(tabId).toBeTruthy();
+      expect(panelId).toBeTruthy();
+
+      const panel = page.locator(`[id="${panelId}"][role="tabpanel"]`);
+      const selected = index === selectedIndex;
+      await expect(panel).toHaveCount(1);
+      await expect(panel).toHaveAttribute('aria-labelledby', tabId!);
+      await expect(tab).toHaveAttribute('aria-selected', String(selected));
+      if (selected) {
+        await expect(panel).toBeVisible();
+        await expect(panel).toHaveAccessibleName(name);
+        await expect(panel).toContainText(titles[index]);
+      } else {
+        await expect(panel).toBeHidden();
+      }
+    }
+  }
+
+  await expectSelection(0);
+
+  await page.getByRole('tab', { name: tabNames[1] }).click();
+  await expectSelection(1);
+  await page.keyboard.press('ArrowRight');
+  await expectSelection(2);
+  await expect(page.getByRole('tab', { name: tabNames[2] })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expectSelection(0);
+  await expect(page.getByRole('tab', { name: tabNames[0] })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const panel = page.getByRole('tabpanel', { name: tabNames[0] });
+  await expect(panel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    panel.getByRole('link', { name: 'Explore Formulus' }),
+  ).toBeFocused();
 });
 
 test('FAQ answers expand and collapse', async ({ page }) => {

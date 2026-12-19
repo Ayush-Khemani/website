@@ -231,10 +231,58 @@ function WorkflowPreview({ active }: { active: number }) {
   );
 }
 
+function WorkflowPanelContent({ index }: { index: number }) {
+  const workflow = workflows[index];
+  return (
+    <>
+      <div className="workflow-copy">
+        <span className="product-name">
+          <span className="product-icon">
+            <Icon name={workflow.icon} size="var(--icon-size-site-22)" />
+          </span>
+          {workflow.name}
+        </span>
+        <span className="small-eyebrow">{workflow.eyebrow}</span>
+        <h3>{workflow.title}</h3>
+        <p>{workflow.description}</p>
+        <ul>
+          {workflow.features.map((feature) => (
+            <li key={feature}>
+              <Icon name="check" size="var(--icon-size-site-15)" />
+              {feature}
+            </li>
+          ))}
+        </ul>
+        <a
+          className="inline-link"
+          href={workflow.link}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Explore {workflow.name}{' '}
+          <Icon name="diagonal" size="var(--icon-size-site-17)" />
+        </a>
+      </div>
+      <div className="workflow-art">
+        <span className="workflow-art-grid" aria-hidden="true" />
+        <img
+          className="workflow-mascot"
+          src={asset(
+            ['/brand/field.png', '/brand/developer.png', '/brand/planner.png'][
+              index
+            ],
+          )}
+          alt=""
+        />
+        <WorkflowPreview active={index} />
+      </div>
+    </>
+  );
+}
+
 export default function Home() {
   const [activeWorkflow, setActiveWorkflow] = useState(0);
   const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
-  const workflow = workflows[activeWorkflow];
 
   function onTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -389,58 +437,24 @@ export default function Home() {
             </button>
           ))}
         </div>
-        <div
-          className={`workflow-panel workflow-panel-${activeWorkflow}`}
-          role="tabpanel"
-          id={`workflow-panel-${activeWorkflow}`}
-          aria-labelledby={`workflow-tab-${activeWorkflow}`}
-          tabIndex={0}
-        >
-          <div className="workflow-copy" key={workflow.name}>
-            <span className="product-name">
-              <span className="product-icon">
-                <Icon name={workflow.icon} size="var(--icon-size-site-22)" />
-              </span>
-              {workflow.name}
-            </span>
-            <span className="small-eyebrow">{workflow.eyebrow}</span>
-            <h3>{workflow.title}</h3>
-            <p>{workflow.description}</p>
-            <ul>
-              {workflow.features.map((feature) => (
-                <li key={feature}>
-                  <Icon name="check" size="var(--icon-size-site-15)" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <a
-              className="inline-link"
-              href={workflow.link}
-              target="_blank"
-              rel="noreferrer"
+        {workflows.map((workflow, index) => {
+          const selected = activeWorkflow === index;
+          return (
+            <div
+              key={workflow.label}
+              className={
+                selected ? `workflow-panel workflow-panel-${index}` : undefined
+              }
+              role="tabpanel"
+              id={`workflow-panel-${index}`}
+              aria-labelledby={`workflow-tab-${index}`}
+              hidden={!selected}
+              tabIndex={selected ? 0 : undefined}
             >
-              Explore {workflow.name}{' '}
-              <Icon name="diagonal" size="var(--icon-size-site-17)" />
-            </a>
-          </div>
-          <div className="workflow-art">
-            <span className="workflow-art-grid" aria-hidden="true" />
-            <img
-              key={activeWorkflow}
-              className="workflow-mascot"
-              src={asset(
-                [
-                  '/brand/field.png',
-                  '/brand/developer.png',
-                  '/brand/planner.png',
-                ][activeWorkflow],
-              )}
-              alt=""
-            />
-            <WorkflowPreview active={activeWorkflow} />
-          </div>
-        </div>
+              {selected && <WorkflowPanelContent index={index} />}
+            </div>
+          );
+        })}
       </section>
       <EventTeaser />
       <Testimonials />
