@@ -1,8 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const submittedEntries = Array.from({ length: 3 }, (_, index) => ({
+  id: `submitted-${index}`,
+  name: `Test contributor ${index + 1}`,
+  role: 'Test role',
+  company: 'Test organization',
+  quote: `Test-only carousel entry ${index + 1}.`,
+  avatarUrl: '/brand/avatar.png',
+}));
+
+async function seedSubmittedEntries(page: Page) {
+  await page.addInitScript((entries) => {
+    localStorage.setItem('ode-testimonials', JSON.stringify(entries));
+  }, submittedEntries);
+}
 
 test('reduced motion stops autoplay while previous and next still work', async ({
   page,
 }) => {
+  await seedSubmittedEntries(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install();
   await page.goto('/');
@@ -33,6 +49,7 @@ test('reduced motion stops autoplay while previous and next still work', async (
 test('autoplay responds to motion preference changes without a reload', async ({
   page,
 }) => {
+  await seedSubmittedEntries(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await page.goto('/');
