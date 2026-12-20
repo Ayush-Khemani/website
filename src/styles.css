@@ -2158,6 +2158,15 @@ h2,
   font-size: var(--font-size-site-10);
   color: var(--color-site-6b7257);
 }
+.mail-copy {
+  padding: var(--spacing-3) var(--spacing-4);
+  font-size: var(--font-size-site-11);
+}
+.mail-copy-status {
+  margin-top: var(--size-14);
+  font-size: var(--font-size-site-10);
+  color: var(--ink);
+}
 .event-photo {
   display: block;
   width: 100%;

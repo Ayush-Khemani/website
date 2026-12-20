@@ -302,6 +302,118 @@ test('contact form fills a mailto for general or security', async ({
   );
 });
 
+test('contact copies only the selected address', async ({ page }) => {
+  await page.addInitScript(() => {
+    const copied: string[] = [];
+    Object.defineProperty(window, '__copied', { value: copied });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          copied.push(text);
+        },
+      },
+    });
+  });
+  await page.goto('/contact');
+  await page.getByLabel('Message').fill('This message must not be copied.');
+  const copy = page.getByRole('button', { name: 'Copy email address' });
+  const status = page.getByRole('status');
+
+  await copy.click();
+  await expect(status).toHaveText(
+    'Copied hello@opendataensemble.org to your clipboard.',
+  );
+  await expect(page).toHaveURL(at('/contact'));
+
+  await page.getByRole('radio', { name: 'Security' }).click();
+  await expect(status).toHaveText('');
+  await copy.click();
+  await expect(status).toHaveText(
+    'Copied security@opendataensemble.org to your clipboard.',
+  );
+
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __copied: string[] }).__copied,
+    ),
+  ).toEqual(['hello@opendataensemble.org', 'security@opendataensemble.org']);
+  await expect(
+    page.getByRole('link', { name: 'Email security' }),
+  ).toHaveAttribute('href', /^mailto:security@opendataensemble\.org/);
+});
+
+test('contact ignores a copy that finishes after the inquiry type changes', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const pending: (() => void)[] = [];
+    Object.defineProperty(window, '__finishCopy', {
+      value: () => pending.shift()?.(),
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () => new Promise<void>((done) => pending.push(done)),
+      },
+    });
+  });
+  await page.goto('/contact');
+  const copy = page.getByRole('button', { name: 'Copy email address' });
+  const status = page.getByRole('status');
+  // Settle the pending clipboard write, then give React time to render the
+  // result before checking the status line.
+  const finishCopy = () =>
+    page.evaluate(async () => {
+      (window as unknown as { __finishCopy: () => void }).__finishCopy();
+      await new Promise((settled) => setTimeout(settled, 100));
+    });
+
+  await copy.click();
+  await page.getByRole('radio', { name: 'Security' }).click();
+  await finishCopy();
+  expect(await status.textContent()).toBe('');
+
+  await copy.click();
+  await finishCopy();
+  await expect(status).toHaveText(
+    'Copied security@opendataensemble.org to your clipboard.',
+  );
+});
+
+test('contact keeps the address selectable when copying fails', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () => Promise.reject(new Error('Permission denied')),
+      },
+    });
+  });
+  await page.goto('/contact');
+  const copy = page.getByRole('button', { name: 'Copy email address' });
+  const status = page.getByRole('status');
+
+  await copy.click();
+  await expect(status).toHaveText(
+    'Couldn’t copy. Select hello@opendataensemble.org above to copy it yourself.',
+  );
+  await expect(
+    page.getByText('Opens a message to hello@opendataensemble.org'),
+  ).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Security' }).click();
+  await copy.click();
+  await expect(status).toHaveText(
+    'Couldn’t copy. Select security@opendataensemble.org above to copy it yourself.',
+  );
+  await expect(
+    page.getByText('Opens a message to security@opendataensemble.org'),
+  ).toBeVisible();
+});
+
 const pages = [
   { name: 'About', path: '/about', heading: /Open tools for data/ },
   { name: 'Community', path: '/community', heading: /Good things happen/ },
