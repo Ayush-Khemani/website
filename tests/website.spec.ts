@@ -920,6 +920,168 @@ test('testimonial dialog preserves validation, submission, and persistence', asy
   );
 });
 
+test('testimonial form rejects unsupported image formats', async ({ page }) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('button', {
+      name: 'Share Your Experience',
+    })
+    .click();
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Share Your Experience',
+  });
+
+  // Create a small GIF image
+  const gif = Buffer.from(
+    'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+    'base64',
+  );
+
+  // Simulate uploading a GIF
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'avatar.gif',
+    mimeType: 'image/gif',
+    buffer: gif,
+  });
+
+  // Verify that the validation error appears
+  await expect(
+    dialog.getByText('Only PNG and JPG images are allowed'),
+  ).toBeVisible();
+
+  // Verify that no image preview appears
+  await expect(
+    dialog.getByRole('img', { name: 'Profile preview' }),
+  ).not.toBeVisible();
+});
+
+test('testimonial form rejects images larger than 5 MB', async ({ page }) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('button', {
+      name: 'Share Your Experience',
+    })
+    .click();
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Share Your Experience',
+  });
+
+  // Create a file exceeding the limit by one byte
+  const oversizedPhoto = Buffer.alloc(5 * 1024 * 1024 + 1);
+
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: oversizedPhoto,
+  });
+
+  await expect(dialog.getByText('File size must be 5MB or less')).toBeVisible();
+
+  await expect(
+    dialog.getByRole('img', { name: 'Profile preview' }),
+  ).not.toBeVisible();
+});
+
+test('testimonial form clears photo errors after selecting a valid JPEG', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('button', {
+      name: 'Share Your Experience',
+    })
+    .click();
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Share Your Experience',
+  });
+
+  const input = dialog.locator('input[type="file"]');
+
+  // Upload an unsupported GIF
+  const gif = Buffer.from(
+    'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+    'base64',
+  );
+
+  await input.setInputFiles({
+    name: 'avatar.gif',
+    mimeType: 'image/gif',
+    buffer: gif,
+  });
+
+  const error = dialog.getByText('Only PNG and JPG images are allowed');
+
+  await expect(error).toBeVisible();
+
+  // Generate a small valid JPEG
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+
+  // Replace the invalid file with a valid JPEG
+  await input.setInputFiles({
+    name: 'avatar.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(jpeg, 'base64'),
+  });
+
+  // Verify that the error disappears
+  await expect(error).not.toBeVisible();
+
+  // Verify that the JPEG preview appears
+  await expect(
+    dialog.getByRole('img', { name: 'Profile preview' }),
+  ).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+});
+
+test('testimonial form accepts a PNG exactly 5 MB in size', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('button', {
+      name: 'Share Your Experience',
+    })
+    .click();
+
+  const dialog = page.getByRole('dialog', {
+    name: 'Share Your Experience',
+  });
+
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFOsAAAAASUVORK5CYII=',
+    'base64',
+  );
+
+  const photo = Buffer.alloc(5 * 1024 * 1024);
+  png.copy(photo);
+
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: photo,
+  });
+
+  await expect(
+    dialog.getByText('File size must be 5 MB or less'),
+  ).not.toBeVisible();
+
+  await expect(
+    dialog.getByRole('img', { name: 'Profile preview' }),
+  ).toHaveAttribute('src', /^data:image\/png;base64,/);
+});
+
 test('testimonial dialog keeps optional details and uploaded photo', async ({
   page,
 }) => {

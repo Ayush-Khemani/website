@@ -326,12 +326,22 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const allowedTypes = ['image/png', 'image/jpeg'];
     if (!file) return;
+
+    if (!allowedTypes.includes(file.type)) {
+      setErrors((prev) => ({
+        ...prev,
+        photo: 'Only PNG and JPG images are allowed',
+      }));
+
+      return;
+    }
 
     if (file.size > 5 * 1024 * 1024) {
       setErrors((prev) => ({
         ...prev,
-        photo: 'File size must be less than 5MB',
+        photo: 'File size must be 5MB or less',
       }));
       return;
     }
@@ -492,7 +502,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
             <input
               type="file"
               id="photo"
-              accept="image/*"
+              accept="image/png, image/jpeg"
               onChange={handlePhotoUpload}
               className="photo-upload-input"
             />
