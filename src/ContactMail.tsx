@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from 'react';
 import { Icon } from './Icons';
 import { HELLO_EMAIL, SECURITY_EMAIL } from './site';
 
@@ -59,6 +65,9 @@ export default function ContactMail() {
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
+  // Each copy attempt gets an id; changing the inquiry type bumps it, so a
+  // clipboard write that settles afterwards can't report the old address.
+  const copyRequest = useRef(0);
 
   const selected = kinds.find((entry) => entry.id === kind)!;
   const href = mailHref(kind, name, email, organization, message);
@@ -71,13 +80,16 @@ export default function ContactMail() {
   }, [copyStatus]);
 
   async function copyAddress() {
+    const request = ++copyRequest.current;
+    let next: CopyStatus;
     try {
       if (!navigator.clipboard?.writeText) throw new Error('No clipboard');
       await navigator.clipboard.writeText(selected.address);
-      setCopyStatus('copied');
+      next = 'copied';
     } catch {
-      setCopyStatus('failed');
+      next = 'failed';
     }
+    if (request === copyRequest.current) setCopyStatus(next);
   }
 
   function validate() {
@@ -139,6 +151,7 @@ export default function ContactMail() {
                 checked={kind === entry.id}
                 onChange={() => {
                   setKind(entry.id);
+                  copyRequest.current += 1;
                   setCopyStatus('idle');
                 }}
               />

@@ -343,6 +343,44 @@ test('contact copies only the selected address', async ({ page }) => {
   ).toHaveAttribute('href', /^mailto:security@opendataensemble\.org/);
 });
 
+test('contact ignores a copy that finishes after the inquiry type changes', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const pending: (() => void)[] = [];
+    Object.defineProperty(window, '__finishCopy', {
+      value: () => pending.shift()?.(),
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () => new Promise<void>((done) => pending.push(done)),
+      },
+    });
+  });
+  await page.goto('/contact');
+  const copy = page.getByRole('button', { name: 'Copy email address' });
+  const status = page.getByRole('status');
+  // Settle the pending clipboard write, then give React time to render the
+  // result before checking the status line.
+  const finishCopy = () =>
+    page.evaluate(async () => {
+      (window as unknown as { __finishCopy: () => void }).__finishCopy();
+      await new Promise((settled) => setTimeout(settled, 100));
+    });
+
+  await copy.click();
+  await page.getByRole('radio', { name: 'Security' }).click();
+  await finishCopy();
+  expect(await status.textContent()).toBe('');
+
+  await copy.click();
+  await finishCopy();
+  await expect(status).toHaveText(
+    'Copied security@opendataensemble.org to your clipboard.',
+  );
+});
+
 test('contact keeps the address selectable when copying fails', async ({
   page,
 }) => {
