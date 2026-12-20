@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Icon } from './Icons';
 import { HELLO_EMAIL, SECURITY_EMAIL } from './site';
 
 type Kind = 'general' | 'security';
+type CopyStatus = 'idle' | 'copied' | 'failed';
 
 const kinds: {
   id: Kind;
@@ -57,10 +58,27 @@ export default function ContactMail() {
   const [organization, setOrganization] = useState('');
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
 
   const selected = kinds.find((entry) => entry.id === kind)!;
   const href = mailHref(kind, name, email, organization, message);
   const sendLabel = kind === 'security' ? 'Email security' : 'Send email';
+
+  useEffect(() => {
+    if (copyStatus !== 'copied') return;
+    const timer = window.setTimeout(() => setCopyStatus('idle'), 4000);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
+
+  async function copyAddress() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('No clipboard');
+      await navigator.clipboard.writeText(selected.address);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('failed');
+    }
+  }
 
   function validate() {
     const next: Record<string, string> = {};
@@ -119,7 +137,10 @@ export default function ContactMail() {
                 name="mail-kind"
                 value={entry.id}
                 checked={kind === entry.id}
-                onChange={() => setKind(entry.id)}
+                onChange={() => {
+                  setKind(entry.id);
+                  setCopyStatus('idle');
+                }}
               />
               <span className="mail-kind-label">{entry.label}</span>
               <span className="mail-kind-address">{entry.address}</span>
@@ -221,7 +242,21 @@ export default function ContactMail() {
             {sendLabel} <Icon name="diagonal" size="var(--icon-size-site-18)" />
           </a>
           <span>Opens a message to {selected.address}</span>
+          <button
+            type="button"
+            className="button button-outline mail-copy"
+            onClick={copyAddress}
+          >
+            Copy email address
+          </button>
         </div>
+        <p className="mail-copy-status" role="status">
+          {copyStatus === 'copied'
+            ? `Copied ${selected.address} to your clipboard.`
+            : copyStatus === 'failed'
+              ? `Couldn’t copy. Select ${selected.address} above to copy it yourself.`
+              : ''}
+        </p>
       </form>
     </section>
   );
