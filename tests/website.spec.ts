@@ -1044,6 +1044,41 @@ test('testimonial form clears photo errors after selecting a valid JPEG', async 
   ).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
 });
 
+test('an invalid replacement clears the previous testimonial photo', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Share Your Experience' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share Your Experience' });
+  const input = dialog.locator('input[type="file"]');
+  const preview = dialog.getByRole('img', { name: 'Profile preview' });
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFOsAAAAASUVORK5CYII=',
+    'base64',
+  );
+
+  await input.setInputFiles({
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  await expect(preview).toBeVisible();
+
+  await input.setInputFiles({
+    name: 'avatar.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from(
+      'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',
+      'base64',
+    ),
+  });
+  await expect(
+    dialog.getByText('Only PNG and JPG images are allowed'),
+  ).toBeVisible();
+  await expect(preview).not.toBeVisible();
+  await expect(input).toHaveValue('');
+});
+
 test('testimonial form accepts a PNG exactly 5 MB in size', async ({
   page,
 }) => {
@@ -1074,7 +1109,7 @@ test('testimonial form accepts a PNG exactly 5 MB in size', async ({
   });
 
   await expect(
-    dialog.getByText('File size must be 5 MB or less'),
+    dialog.getByText('File size must be 5MB or less'),
   ).not.toBeVisible();
 
   await expect(
