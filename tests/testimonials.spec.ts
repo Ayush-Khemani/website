@@ -183,9 +183,14 @@ test('invalid saved data does not restore fictional defaults', async ({
     localStorage.setItem('ode-testimonials', 'invalid JSON');
   });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Share Your Experience' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Share Your Experience' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('ode-testimonials')))
-    .toBe('[]');
+    .toBe('invalid JSON');
   await expect(page.locator('.testimonial-card')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Share Your Experience' }),

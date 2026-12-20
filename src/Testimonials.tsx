@@ -13,6 +13,17 @@ interface Testimonial {
   avatarUrl: string;
 }
 
+function isTestimonial(entry: unknown): entry is Testimonial {
+  if (typeof entry !== 'object' || entry === null) return false;
+  const record = entry as Record<string, unknown>;
+  return ['id', 'name', 'role', 'company', 'quote', 'avatarUrl'].every(
+    (key) => {
+      const value = record[key];
+      return typeof value === 'string' && value.trim().length > 0;
+    },
+  );
+}
+
 const DEFAULT_AVATAR = '/brand/avatar.png';
 
 function mediaSrc(url: string) {
@@ -24,6 +35,7 @@ function mediaSrc(url: string) {
 const LEGACY_DEMO_IDS = new Set(['1', '2', '3', '4', '5']);
 
 const STORAGE_KEY = 'ode-testimonials';
+const RECOVERY_STORAGE_KEY = `${STORAGE_KEY}-recovery`;
 const CARD_WIDTH = 420;
 const SCROLL_SPEED = 0.3;
 
@@ -36,28 +48,29 @@ export default function Testimonials() {
 
   const closeForm = useCallback(() => setIsFormOpen(false), []);
 
+  const unreadableStorageRef = useRef<string | null>(null);
   const animationRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(Date.now());
   const resumeTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load testimonials from localStorage
   useEffect(() => {
+    let stored: string | null = null;
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const valid = parsed.every(
-            (t) => t.name && t.role && t.company && t.quote && t.avatarUrl,
-          );
-          if (valid) {
-            setTestimonials(
-              parsed.filter((entry) => !LEGACY_DEMO_IDS.has(entry.id)),
-            );
-          }
-        }
+      stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === null) return;
+      const parsed: unknown = JSON.parse(stored);
+      if (!Array.isArray(parsed)) {
+        unreadableStorageRef.current = stored;
+        return;
       }
+      setTestimonials(
+        parsed
+          .filter(isTestimonial)
+          .filter((entry) => !LEGACY_DEMO_IDS.has(entry.id)),
+      );
     } catch (e) {
+      unreadableStorageRef.current = stored;
       console.warn('Failed to load testimonials from localStorage:', e);
     } finally {
       setHasLoadedTestimonials(true);
@@ -66,12 +79,24 @@ export default function Testimonials() {
 
   // Save testimonials to localStorage
   useEffect(() => {
-    if (hasLoadedTestimonials) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(testimonials));
-      } catch (e) {
-        console.warn('Failed to save testimonials to localStorage:', e);
+    if (!hasLoadedTestimonials) return;
+    const unreadable = unreadableStorageRef.current;
+    // Keep unrecognized data untouched until a new submission needs saving.
+    if (unreadable !== null && testimonials.length === 0) return;
+    try {
+      if (unreadable !== null) {
+        const recovery = localStorage.getItem(RECOVERY_STORAGE_KEY);
+        if (recovery !== null && recovery !== unreadable) {
+          throw new Error(
+            'An earlier testimonial recovery value already exists.',
+          );
+        }
+        localStorage.setItem(RECOVERY_STORAGE_KEY, unreadable);
       }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(testimonials));
+      unreadableStorageRef.current = null;
+    } catch (e) {
+      console.warn('Failed to save testimonials to localStorage:', e);
     }
   }, [hasLoadedTestimonials, testimonials]);
 
