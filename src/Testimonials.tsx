@@ -13,6 +13,17 @@ interface Testimonial {
   avatarUrl: string;
 }
 
+function isTestimonial(entry: unknown): entry is Testimonial {
+  if (typeof entry !== 'object' || entry === null) return false;
+  const record = entry as Record<string, unknown>;
+  return ['id', 'name', 'role', 'company', 'quote', 'avatarUrl'].every(
+    (key) => {
+      const value = record[key];
+      return typeof value === 'string' && value.trim().length > 0;
+    },
+  );
+}
+
 const DEFAULT_AVATAR = '/brand/avatar.png';
 
 function mediaSrc(url: string) {
@@ -20,102 +31,74 @@ function mediaSrc(url: string) {
   return asset(url);
 }
 
-const DEFAULT_TESTIMONIALS: Testimonial[] = [
-  {
-    id: '1',
-    name: 'Dr. Amara Osei',
-    role: 'Field Researcher',
-    company: 'Wildlife Conservation Alliance',
-    quote:
-      'ODE transformed how we collect data in remote areas. No more lost observations when the signal drops.',
-    avatarUrl: '/brand/avatar.png',
-  },
-  {
-    id: '2',
-    name: 'Marcus Chen',
-    role: 'Lead Developer',
-    company: 'Health Systems Initiative',
-    quote:
-      'Finally, an offline-first solution that actually works. Our field teams can focus on their work, not connectivity.',
-    avatarUrl: '/brand/developer.png',
-  },
-  {
-    id: '3',
-    name: 'Sarah Kimani',
-    role: 'Community Coordinator',
-    company: 'Rural Development Program',
-    quote:
-      'The simplicity of ODE means our volunteers can start collecting data within minutes. Game changer for our work.',
-    avatarUrl: '/brand/planner.png',
-  },
-  {
-    id: '4',
-    name: 'Prof. James Ndlovu',
-    role: 'Research Director',
-    company: 'Environmental Studies Lab',
-    quote:
-      'Reliable data collection in the field was always our bottleneck. ODE solved it elegantly.',
-    avatarUrl: '/brand/ensemble.png',
-  },
-  {
-    id: '5',
-    name: 'Elena Rodriguez',
-    role: 'Project Manager',
-    company: 'Public Health Network',
-    quote:
-      'Being able to sync when ready, not when forced to, changed everything about our field operations.',
-    avatarUrl: '/brand/laptop.png',
-  },
-];
+// Previous releases saved these demo IDs alongside locally submitted entries.
+const LEGACY_DEMO_IDS = new Set(['1', '2', '3', '4', '5']);
 
 const STORAGE_KEY = 'ode-testimonials';
+const RECOVERY_STORAGE_KEY = `${STORAGE_KEY}-recovery`;
 const CARD_WIDTH = 420;
 const SCROLL_SPEED = 0.3;
 
 export default function Testimonials() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [hasLoadedTestimonials, setHasLoadedTestimonials] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [offset, setOffset] = useState(0);
 
   const closeForm = useCallback(() => setIsFormOpen(false), []);
 
+  const unreadableStorageRef = useRef<string | null>(null);
   const animationRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(Date.now());
   const resumeTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load testimonials from localStorage
   useEffect(() => {
+    let stored: string | null = null;
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const valid = parsed.every(
-            (t) => t.name && t.role && t.company && t.quote && t.avatarUrl,
-          );
-          if (valid) {
-            setTestimonials(parsed);
-            return;
-          }
-        }
+      stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === null) return;
+      const parsed: unknown = JSON.parse(stored);
+      if (!Array.isArray(parsed)) {
+        unreadableStorageRef.current = stored;
+        return;
       }
+      setTestimonials(
+        parsed
+          .filter(isTestimonial)
+          .filter((entry) => !LEGACY_DEMO_IDS.has(entry.id)),
+      );
     } catch (e) {
+      unreadableStorageRef.current = stored;
       console.warn('Failed to load testimonials from localStorage:', e);
+    } finally {
+      setHasLoadedTestimonials(true);
     }
-    setTestimonials(DEFAULT_TESTIMONIALS);
   }, []);
 
   // Save testimonials to localStorage
   useEffect(() => {
-    if (testimonials.length > 0) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(testimonials));
-      } catch (e) {
-        console.warn('Failed to save testimonials to localStorage:', e);
+    if (!hasLoadedTestimonials) return;
+    const unreadable = unreadableStorageRef.current;
+    // Keep unrecognized data untouched until a new submission needs saving.
+    if (unreadable !== null && testimonials.length === 0) return;
+    try {
+      if (unreadable !== null) {
+        const recovery = localStorage.getItem(RECOVERY_STORAGE_KEY);
+        if (recovery !== null && recovery !== unreadable) {
+          throw new Error(
+            'An earlier testimonial recovery value already exists.',
+          );
+        }
+        localStorage.setItem(RECOVERY_STORAGE_KEY, unreadable);
       }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(testimonials));
+      unreadableStorageRef.current = null;
+    } catch (e) {
+      console.warn('Failed to save testimonials to localStorage:', e);
     }
-  }, [testimonials]);
+  }, [hasLoadedTestimonials, testimonials]);
 
   // Continuous scroll animation
   useEffect(() => {
@@ -187,8 +170,6 @@ export default function Testimonials() {
     setIsPaused(false);
   };
 
-  if (testimonials.length === 0) return null;
-
   const tripledTestimonials = [
     ...testimonials,
     ...testimonials,
@@ -201,84 +182,97 @@ export default function Testimonials() {
     <>
       <section
         className="testimonials-section container section-space"
-        aria-labelledby="testimonials-title"
+        aria-labelledby={
+          testimonials.length > 0 ? 'testimonials-title' : undefined
+        }
+        aria-label={
+          testimonials.length === 0 ? 'Share your experience' : undefined
+        }
       >
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">REAL VOICES</span>
-            <h2 id="testimonials-title">
-              Trusted by teams
-              <br />
-              <span className="serif-word">doing real work.</span>
-            </h2>
-          </div>
-          <p>
-            See what field researchers, developers,
-            <br />
-            and community leaders are saying.
-          </p>
-        </div>
-
-        <div
-          className="testimonials-carousel"
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        >
-          <button
-            className="carousel-nav carousel-nav-prev"
-            onClick={handlePrev}
-            aria-label="Previous testimonials"
-          >
-            <Icon name="arrow" size="var(--icon-size-site-19)" />
-          </button>
-
-          <div className="testimonials-track-container">
-            <div
-              className="testimonials-track"
-              style={{
-                transform: `translateX(${-(((offset % loopWidth) + loopWidth) % loopWidth)}px)`,
-                transition: isPaused ? 'transform 0.5s ease-out' : 'none',
-                willChange: 'transform',
-              }}
-            >
-              {tripledTestimonials.map((testimonial, idx) => (
-                <div
-                  key={`${testimonial.id}-${idx}`}
-                  className="testimonial-card"
-                >
-                  <div className="testimonial-quote">"{testimonial.quote}"</div>
-                  <div className="testimonial-footer">
-                    <img
-                      src={mediaSrc(testimonial.avatarUrl || DEFAULT_AVATAR)}
-                      alt=""
-                      className="testimonial-avatar"
-                      loading="lazy"
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.src = mediaSrc(DEFAULT_AVATAR);
-                      }}
-                    />
-                    <div className="testimonial-author">
-                      <strong>{testimonial.name}</strong>
-                      <span>{testimonial.role}</span>
-                      <span className="testimonial-company">
-                        {testimonial.company}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ))}
+        {testimonials.length > 0 && (
+          <>
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">YOUR EXPERIENCE</span>
+                <h2 id="testimonials-title">
+                  Working with ODE
+                  <br />
+                  <span className="serif-word">in your own words.</span>
+                </h2>
+              </div>
+              <p>
+                These entries are saved in this browser.
+                <br />
+                They are not published to the website.
+              </p>
             </div>
-          </div>
 
-          <button
-            className="carousel-nav carousel-nav-next"
-            onClick={handleNext}
-            aria-label="Next testimonials"
-          >
-            <Icon name="arrow" size="var(--icon-size-site-19)" />
-          </button>
-        </div>
+            <div
+              className="testimonials-carousel"
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+            >
+              <button
+                className="carousel-nav carousel-nav-prev"
+                onClick={handlePrev}
+                aria-label="Previous testimonials"
+              >
+                <Icon name="arrow" size="var(--icon-size-site-19)" />
+              </button>
+
+              <div className="testimonials-track-container">
+                <div
+                  className="testimonials-track"
+                  style={{
+                    transform: `translateX(${-(((offset % loopWidth) + loopWidth) % loopWidth)}px)`,
+                    transition: isPaused ? 'transform 0.5s ease-out' : 'none',
+                    willChange: 'transform',
+                  }}
+                >
+                  {tripledTestimonials.map((testimonial, idx) => (
+                    <div
+                      key={`${testimonial.id}-${idx}`}
+                      className="testimonial-card"
+                    >
+                      <div className="testimonial-quote">
+                        "{testimonial.quote}"
+                      </div>
+                      <div className="testimonial-footer">
+                        <img
+                          src={mediaSrc(
+                            testimonial.avatarUrl || DEFAULT_AVATAR,
+                          )}
+                          alt=""
+                          className="testimonial-avatar"
+                          loading="lazy"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            target.src = mediaSrc(DEFAULT_AVATAR);
+                          }}
+                        />
+                        <div className="testimonial-author">
+                          <strong>{testimonial.name}</strong>
+                          <span>{testimonial.role}</span>
+                          <span className="testimonial-company">
+                            {testimonial.company}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                className="carousel-nav carousel-nav-next"
+                onClick={handleNext}
+                aria-label="Next testimonials"
+              >
+                <Icon name="arrow" size="var(--icon-size-site-19)" />
+              </button>
+            </div>
+          </>
+        )}
 
         <div className="testimonials-footer">
           <button
@@ -474,6 +468,9 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
         className="testimonial-form"
         onSubmit={handleSubmit}
       >
+        <p className="page-text">
+          Your entry stays in this browser. It is not sent to ODE or published.
+        </p>
         {/* Photo upload */}
         <div className="form-group photo-group">
           <label className="form-label-static">Profile Photo</label>
@@ -482,7 +479,7 @@ function TestimonialForm({ onClose, onSubmit }: TestimonialFormProps) {
               <div className="photo-upload-preview">
                 <img
                   src={photoPreview || asset(DEFAULT_AVATAR)}
-                  alt="Profile preview"
+                  alt={photoPreview ? 'Profile preview' : ''}
                 />
               </div>
               <div className="photo-upload-text">
